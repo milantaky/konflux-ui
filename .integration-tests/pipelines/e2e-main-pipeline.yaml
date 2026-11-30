@@ -346,6 +346,10 @@ spec:
           value: '$(tasks.status)'
         - name: junit-report-name
           value: e2e-report.xml
+        - name: e2e-log-name
+          value: e2e-tests.log
+        - name: cluster-provision-log-name
+          value: kind-aws-provision.log
         - name: enable-test-results-analysis
           value: 'true'
         - name: artifact-browser-url
