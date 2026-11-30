@@ -351,10 +351,9 @@ spec:
         - name: cluster-provision-log-name
           value: kind-aws-provision.log
         - name: enable-test-results-analysis
-          value: 'true'
+          value: 'false'
         - name: artifact-browser-url
           value: '$(params.artifact-browser-url)'
-    #sssssss
     - name: send-slack-notification
       when:
         - input: '$(params.skip-slack-notification)'
