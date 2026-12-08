@@ -11541,8 +11541,8 @@ __metadata:
   linkType: hard
 
 "fork-ts-checker-webpack-plugin@npm:^9.0.2, fork-ts-checker-webpack-plugin@npm:^9.1.0":
-  version: 9.2.0
-  resolution: "fork-ts-checker-webpack-plugin@npm:9.2.0"
+  version: 9.2.3
+  resolution: "fork-ts-checker-webpack-plugin@npm:9.2.3"
   dependencies:
     "@babel/code-frame": "npm:^7.29.7"
     chalk: "npm:^4.1.2"
@@ -11559,7 +11559,7 @@ __metadata:
   peerDependencies:
     typescript: ">3.6.0"
     webpack: ^5.11.0
-  checksum: 10/ebc017e01b61fbf41500682f42b5f00f2af36991bfac9c18589232891406f6b5f66d4c9ffe2e0a38ac481f2bc98f183c219c0442937a91d7b8d5a106a33a7ca1
+  checksum: 10/2a4deabd3c8c4dd09d10ba6cff43616ce26b0fa30481435028135f2164305d91292947d4c58031170f3668921ecdaa4517355a30c97e9e08621383784cec31dd
   languageName: node
   linkType: hard
 
