@@ -4619,15 +4619,15 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@storybook/addon-webpack5-compiler-swc@npm:4.0.3":
-  version: 4.0.3
-  resolution: "@storybook/addon-webpack5-compiler-swc@npm:4.0.3"
+"@storybook/addon-webpack5-compiler-swc@npm:4.0.7":
+  version: 4.0.7
+  resolution: "@storybook/addon-webpack5-compiler-swc@npm:4.0.7"
   dependencies:
     "@swc/core": "npm:^1.13.5"
     swc-loader: "npm:^0.2.6"
   peerDependencies:
-    storybook: ^9.0.0 || ^10.0.0-0 || ^10.1.0-0 || ^10.2.0-0 || ^10.3.0-0 || ^10.4.0-0
-  checksum: 10/3c062c08254cf896030dded773e5f80e9471733a6b3c3d6afa467ff59fe991a06a52155b3ae9936f741beb9bacfd8f11ff908e38dc6ee31955db628e67260486
+    storybook: ^0.0.0-0 || ^9.0.0 || ^10.0.0-0 || ^10.1.0-0 || ^10.2.0-0 || ^10.3.0-0 || ^10.4.0-0 || ^10.5.0-0 || ^10.6.0-0 || ^11.0.0-0 || ^11.1.0-0
+  checksum: 10/1b79cd308cd217af98e7283b8c642a78af78054c7be38af0c3cdade7510ae3111b8c53f7c81e9fec18af21f9ab4b681651dabc28a52d40cdeaf8ead95b35e7b9
   languageName: node
   linkType: hard
 
@@ -13987,7 +13987,7 @@ __metadata:
     "@segment/analytics-next": "npm:^1.81.1"
     "@sentry/react": "npm:^10.38.0"
     "@storybook/addon-a11y": "npm:10.5.10"
-    "@storybook/addon-webpack5-compiler-swc": "npm:4.0.3"
+    "@storybook/addon-webpack5-compiler-swc": "npm:4.0.7"
     "@storybook/react": "npm:10.5.10"
     "@storybook/react-webpack5": "npm:10.5.10"
     "@storybook/test-runner": "npm:0.24.4"
