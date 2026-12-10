@@ -6,39 +6,35 @@
  *
  * CATEGORIZATION LOGIC:
  *
- * 1. **Needs Author Followup**:
- *    - Reviewer provided feedback and acted last
- *    - Author has not responded with commits or comments since then
- *    - Indicates author action is blocking PR progress
+ * 1. **Open 1–2 weeks** (warning):
+ *    - Non-draft PRs open more than 1 week and less than 2 weeks
  *
- * 2. **Needs Review**:
- *    - Author last acted (via commit or comment), or no reviewer activity yet
- *    - No reviewer activity since, or author activity is more recent than reviewer
- *    - Indicates reviewer action is needed
+ * 2. **Needs Review** (siren):
+ *    - Non-draft PRs open more than 2 weeks and less than 2 months
  *
- * 3. **Waiting Merge (Approved)**:
+ * 3. **Requested Reviews**:
+ *    - Grouped by reviewer with an outstanding review request
+ *    - GitHub removes someone from requested_reviewers once they submit a review
+ *    - Only includes non-stale PRs (open less than 2 months)
+ *
+ * 4. **Waiting Merge (Approved)**:
  *    - PR has 2 or more approvals
  *    - Not yet merged
- *    - Ready for final merge action
  *
- * 4. **Bot PRs**:
- *    - PRs raised by konflux-ci[bot] and fullsend-ai-coder[bot]
- *    - Excluded from "Needs Review" and "Needs Author Followup" categories
- *    - Tracked separately to avoid noise in human workflow tracking
- *
- * 5. **Stale**: Open non-draft PRs created more than 1 month ago (30+ days)
+ * 5. **Stale**: Open non-draft PRs created more than 2 months ago (60+ days)
  *
  * 6. **Drafts**: Work-in-progress PRs marked as draft
  *
- * BOT FILTERING:
- * - Bot activity (codecov, dependabot, github-actions, etc.) is excluded
- * - Only human activity affects the categorization
+ * BOT HANDLING:
+ * - red-hat-konflux[bot] PRs are excluded from the report entirely
+ * - fullsend-ai-coder[bot] PRs are treated like regular (human) authors
+ * - Bot activity (codecov, dependabot, github-actions, etc.) is excluded from
+ *   approval / activity calculations
  *
  * SLACK FORMATTING:
- * - Needs Author Followup and Needs Review: header count + per-person lines
- *   (nickname, PR count, linked #NNNN). People with 0 PRs are omitted; people
- *   are sorted by most PRs first.
- * - Bot PRs are one line with linked Konflux/Fullsend counts.
+ * - Age attention sections and Requested Reviews: header count + per-person lines
+ *   (nickname, optional (N) when N>1, linked #NNNN). People with 0 PRs are omitted;
+ *   people are sorted by most PRs first.
  * - Stale and draft sections use a compact count + owners filter-link line.
  *
  * OUTPUT MODES:
@@ -59,6 +55,12 @@ import dayjs from 'dayjs';
 /** Repository configuration */
 const REPO_OWNER = 'konflux-ci';
 const REPO_NAME = 'konflux-ui';
+
+/** Age thresholds (days) */
+const ONE_WEEK_DAYS = 7;
+const TWO_WEEKS_DAYS = 14;
+const ONE_MONTH_DAYS = 30;
+const TWO_MONTHS_DAYS = 60;
 
 /** Environment variables */
 const GITHUB_TOKEN = process.env.GITHUB_TOKEN;
@@ -93,25 +95,25 @@ const prSlackLink = (number) =>
   `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${number}|#${number}>`;
 
 /**
- * Groups PRs by author, sorts each author's PRs by number, then sorts authors by
- * PR count descending (nickname ascending as a tiebreaker). Authors with no PRs
- * never appear because they are derived from the PR list.
+ * Groups items by `author` (the person shown on the line — PR author or reviewer),
+ * sorts each person's PRs by number, then sorts people by PR count descending
+ * (nickname ascending as a tiebreaker).
  *
  * @param {Array<{number: number, author: string}>} prs
  * @returns {Array<{author: string, prs: Array<{number: number, author: string}>}>}
  */
-const groupPRsByAuthor = (prs) => {
-  const byAuthor = new Map();
+const groupPRsByPerson = (prs) => {
+  const byPerson = new Map();
   for (const pr of prs) {
-    const list = byAuthor.get(pr.author);
+    const list = byPerson.get(pr.author);
     if (list) list.push(pr);
-    else byAuthor.set(pr.author, [pr]);
+    else byPerson.set(pr.author, [pr]);
   }
 
-  return [...byAuthor.entries()]
-    .map(([author, authorPRs]) => ({
+  return [...byPerson.entries()]
+    .map(([author, personPRs]) => ({
       author,
-      prs: [...authorPRs].sort((a, b) => a.number - b.number),
+      prs: [...personPRs].sort((a, b) => a.number - b.number),
     }))
     .sort(
       (a, b) =>
@@ -119,8 +121,11 @@ const groupPRsByAuthor = (prs) => {
     );
 };
 
+/** Leading indentation for per-person lines (NBSP — Slack strips regular spaces). */
+const PERSON_LINE_INDENT = '\u00A0\u00A0\u00A0\u00A0';
+
 /**
- * Formats a section as: header with total count, then one line per person with
+ * Formats a section as: header with unique PR count, then one line per person with
  * linked PR numbers. Empty sections are omitted by the caller.
  *
  * @param {string} emoji
@@ -128,14 +133,12 @@ const groupPRsByAuthor = (prs) => {
  * @param {Array<{number: number, author: string}>} prs
  * @returns {string}
  */
-/** Leading indentation for per-person lines (NBSP — Slack strips regular spaces). */
-const PERSON_LINE_INDENT = '\u00A0\u00A0\u00A0\u00A0';
-
 const formatPerPersonSection = (emoji, name, prs) => {
-  let section = `${emoji} *${name}:* ${prs.length} ${prLabel(prs.length)}\n`;
-  for (const { author, prs: authorPRs } of groupPRsByAuthor(prs)) {
-    const links = authorPRs.map((p) => prSlackLink(p.number)).join(', ');
-    const countSuffix = authorPRs.length > 1 ? ` (${authorPRs.length})` : '';
+  const uniqueCount = new Set(prs.map((p) => p.number)).size;
+  let section = `${emoji} *${name}:* ${uniqueCount} ${prLabel(uniqueCount)}\n`;
+  for (const { author, prs: personPRs } of groupPRsByPerson(prs)) {
+    const links = personPRs.map((p) => prSlackLink(p.number)).join(', ');
+    const countSuffix = personPRs.length > 1 ? ` (${personPRs.length})` : '';
     section += `${PERSON_LINE_INDENT}• *${author}*${countSuffix}: ${links}\n`;
   }
   return `${section}\n`;
@@ -155,29 +158,6 @@ const formatFilterLinkSection = (emoji, name, prs, filterLink) => {
     a.toLowerCase().localeCompare(b.toLowerCase()),
   );
   return `${emoji} *${name}:* <${filterLink}|${prs.length} ${prLabel(prs.length)} (${uniqueOwners.join(', ')})>\n`;
-};
-
-/**
- * Formats Konflux and Fullsend bot PRs as one line with linked counts.
- *
- * @param {Array<{number: number, author: string}>} konfluxPRs
- * @param {Array<{number: number, author: string}>} fullsendPRs
- * @returns {string} Empty string when both lists are empty
- */
-const formatBotPRsSection = (konfluxPRs, fullsendPRs) => {
-  const parts = [];
-  if (konfluxPRs.length) {
-    parts.push(
-      `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+author:app/red-hat-konflux|Konflux (${konfluxPRs.length})>`,
-    );
-  }
-  if (fullsendPRs.length) {
-    parts.push(
-      `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+author:app/fullsend-ai-coder|Fullsend (${fullsendPRs.length})>`,
-    );
-  }
-  if (!parts.length) return '';
-  return `:robot_face: *Bot PRs:* ${parts.join(', ')}\n`;
 };
 
 /**
@@ -218,21 +198,6 @@ const getPRs = (params = {}) =>
   });
 
 /**
- * Fetches all issue comments (general PR comments) for a PR.
- * Note: This does NOT include inline code review comments (see getReviewComments).
- *
- * @param {number} prNumber - PR number
- * @returns {Promise<Array>} Array of comment objects with user, created_at, and body
- */
-const getGeneralComments = (prNumber) =>
-  octokit.paginate(octokit.issues.listComments, {
-    owner: REPO_OWNER,
-    repo: REPO_NAME,
-    issue_number: prNumber,
-    per_page: 100,
-  });
-
-/**
  * Fetches all review objects (approve, request changes, comment) for a PR.
  * Reviews represent formal review actions submitted by reviewers.
  *
@@ -248,38 +213,6 @@ const getReviewsActions = (prNumber) =>
     per_page: 100,
   });
 
-/**
- * Fetches all inline code review comments for a PR.
- * These are comments attached to specific lines of code in the diff.
- * Distinct from general PR comments (see getComments).
- *
- * @param {number} prNumber - PR number
- * @returns {Promise<Array>} Array of inline review comment objects with user, created_at,
- *                           path, position, and body
- */
-const getReviewInlineComments = (prNumber) =>
-  octokit.paginate(octokit.pulls.listReviewComments, {
-    owner: REPO_OWNER,
-    repo: REPO_NAME,
-    pull_number: prNumber,
-    per_page: 100,
-  });
-
-/**
- * Fetches all commits for a PR to track author activity.
- * Commits are considered implicit author activity (pushing new code).
- *
- * @param {number} prNumber - PR number
- * @returns {Promise<Array>} Array of commit objects with author info and commit.author.date
- */
-const getCommits = (prNumber) =>
-  octokit.paginate(octokit.pulls.listCommits, {
-    owner: REPO_OWNER,
-    repo: REPO_NAME,
-    pull_number: prNumber,
-    per_page: 100,
-  });
-
 // ----- Main Logic -----
 
 /**
@@ -287,11 +220,9 @@ const getCommits = (prNumber) =>
  *
  * Process:
  * 1. Fetch all open PRs from GitHub
- * 2. For each PR, fetch all related activity (comments, reviews, commits)
- * 3. Determine last activity timestamp for author vs reviewers
- * 4. Categorize PR based on activity patterns and approval status
- * 5. Generate formatted Slack message with all categories
- * 6. Send to Slack (or log if in TEST_MODE)
+ * 2. Categorize by age, draft, outstanding review requests, and approvals
+ * 3. Generate formatted Slack message with all categories
+ * 4. Send to Slack (or log if in TEST_MODE)
  *
  * @throws {Error} If GitHub API calls fail or Slack webhook rejects the message
  */
@@ -299,26 +230,24 @@ const checkNeedsAuthorFollowupPRs = async () => {
   try {
     const prs = await getPRs();
 
-    // Initialize categorization arrays
-    const draftPRs = []; // PRs marked as draft
-    const needsAuthor = []; // PRs waiting for author followup
-    const needsReview = []; // PRs waiting for reviewer action
-    const approvedButOpen = []; // PRs with 2+ approvals but not merged
-    const stalePRs = []; // PRs open 30+ days
-    const konfluxBotPRs = []; // PRs raised by red-hat-konflux[bot]
-    const fullsendBotPRs = []; // PRs raised by fullsend-ai-coder[bot]
+    const draftPRs = [];
+    const openOneToTwoWeeks = []; // > 1 week, < 2 weeks
+    const needsReview = []; // > 2 weeks, < 2 months (Needs Review)
+    // One entry per (reviewer, PR); `author` is the requested reviewer login
+    const requestedReviews = [];
+    const approvedButOpen = [];
+    const stalePRs = []; // >= 2 months
 
     const now = dayjs();
 
     /**
-     * Helper to check if a user is a bot (should be excluded from activity tracking).
-     * Bot activity should not affect calculations as it doesn't represent
-     * human review or author response.
+     * Activity from these accounts should not affect approval counting.
+     * fullsend-ai-coder is intentionally omitted so it can act as a normal author.
      *
-     * @param {object | null | undefined} user - The user object from GitHub API
-     * @returns {boolean} True if the user is a bot, false otherwise
+     * @param {object | null | undefined} user
+     * @returns {boolean}
      */
-    const isBot = (user) => {
+    const isNoiseBot = (user) => {
       if (!user || !user.login) return false;
       const login = user.login.toLowerCase();
       return (
@@ -329,196 +258,102 @@ const checkNeedsAuthorFollowupPRs = async () => {
           'github-actions',
           'fullsend-ai-review',
           'red-hat-konflux',
-          'fullsend-ai-coder',
-        ].includes(login) || user.type === 'Bot'
+        ].includes(login) ||
+        // Treat unknown bots as noise, but not fullsend-ai-coder (regular author)
+        (user.type === 'Bot' && login !== 'fullsend-ai-coder[bot]')
       );
     };
 
-    /**
-     * Helper to check if a PR was raised by the konflux bot.
-     *
-     * @param {object} pr - The PR object from GitHub API
-     * @returns {boolean} True if the PR author is konflux bot
-     */
-    const isKonfluxBotPR = (pr) => {
-      return pr.user?.login?.toLowerCase() === 'red-hat-konflux[bot]';
-    };
+    const isKonfluxBotPR = (pr) => pr.user?.login?.toLowerCase() === 'red-hat-konflux[bot]';
 
-    const isFullsendBotPR = (pr) => {
-      return pr.user?.login?.toLowerCase() === 'fullsend-ai-coder[bot]';
-    };
-
-    // Use Promise.all for concurrent processing of PR details (improves performance)
     await Promise.all(
       prs.map(async (pr) => {
-        // Fetch all activity data in parallel for performance
-        const [comments, reviewActions, inlineComments, commits] = await Promise.all([
-          getGeneralComments(pr.number),
-          getReviewsActions(pr.number),
-          getReviewInlineComments(pr.number),
-          getCommits(pr.number),
-        ]);
+        // Konflux bot PRs are excluded from the report entirely
+        if (isKonfluxBotPR(pr)) return;
 
         const daysOpen = now.diff(dayjs(pr.created_at), 'day');
         const prInfo = { number: pr.number, author: pr.user.login };
 
-        // Skip draft PRs from analysis (they're tracked separately)
         if (pr.draft) {
           draftPRs.push(prInfo);
           return;
         }
 
-        // Track konflux bot PRs separately for the bot section
-        const isKonfluxBot = isKonfluxBotPR(pr);
-        if (isKonfluxBot) {
-          konfluxBotPRs.push(prInfo);
-          // Don't return - continue to process for age-based categories
+        // Outstanding review requests
+        for (const reviewer of pr.requested_reviewers || []) {
+          if (!isNoiseBot(reviewer)) {
+            requestedReviews.push({ number: pr.number, author: reviewer.login });
+          }
         }
 
-        const isFullsendBot = isFullsendBotPR(pr);
-        if (isFullsendBot) {
-          fullsendBotPRs.push(prInfo);
-          // Don't return - continue to process for age-based categories
-        }
-
-        // Skip action-based categorization for Konflux bot PRs
-        // (but still process age-based categories below)
-        if (isKonfluxBot || isFullsendBot) {
-          // Skip to age-based categories at the end
-        } else {
-          // Track latest review state per reviewer (for approval counting)
-          const latestReviewStateByReviewer = new Map();
-
-          // Initialize author activity to PR creation time (opening the PR is author's first action)
-          let lastActivityByAuthor = dayjs(pr.created_at);
-          let lastActivityByReviewer = null;
-
-          // --- 1. Process Explicit Activity (Comments and Reviews) ---
-          // Combine all activity types and filter out bots and invalid entries
-          const allActivity = [...comments, ...reviewActions, ...inlineComments].filter(
-            (a) => !!a.user && !isBot(a.user),
-          );
-
-          allActivity.forEach((activity) => {
-            // Use 'created_at' for comments/reviewComments and 'submitted_at' for reviews
-            const timestamp = dayjs(activity.created_at || activity.submitted_at);
-
-            if (!timestamp.isValid()) return; // Skip invalid timestamps
-
-            const login = activity.user.login;
-
-            if (login === pr.user.login) {
-              // Activity by PR Author (comments on their own PR)
-              if (timestamp.isAfter(lastActivityByAuthor)) lastActivityByAuthor = timestamp;
-            } else {
-              // Activity by Reviewer (anyone other than the PR author)
-              if (!lastActivityByReviewer || timestamp.isAfter(lastActivityByReviewer)) {
-                lastActivityByReviewer = timestamp;
-              }
-            }
-
-            // --- Track Latest Review State Per User (for approval counting) ---
-            // Only reviews have a 'state' field (APPROVED, CHANGES_REQUESTED, etc.)
-            if (activity.state) {
-              const prior = latestReviewStateByReviewer.get(login);
-              // Keep only the most recent review from each reviewer
-              if (!prior || timestamp.isAfter(prior.submitted_at)) {
-                latestReviewStateByReviewer.set(login, {
-                  state: activity.state,
-                  submitted_at: timestamp,
-                });
-              }
-            }
-          });
-
-          // --- 2. Incorporate Last Commit Push (Implicit Author Activity) ---
-          // Commits represent implicit author activity - pushing new code in response to feedback.
-          // Only count commits that were authored by the PR owner (not co-authors or other contributors).
-          if (commits && commits.length > 0) {
-            // Filter commits by the PR author
-            const authorCommits = commits.filter((commit) => {
-              // Check GitHub user login (most reliable method)
-              const githubAuthor = commit.author?.login;
-              const prAuthorLogin = pr.user.login;
-
-              // Match by GitHub username
-              if (githubAuthor && githubAuthor === prAuthorLogin) {
-                return true;
-              }
-
-              // Note: We don't use git email as fallback because it's unreliable
-              // (could be different from GitHub account, or commits could be from co-authors)
-              return false;
+        // Waiting Merge: need review states (only fetch when useful)
+        const reviewActions = await getReviewsActions(pr.number);
+        const latestReviewStateByReviewer = new Map();
+        for (const review of reviewActions) {
+          if (!review.user || isNoiseBot(review.user) || !review.state) continue;
+          const timestamp = dayjs(review.submitted_at);
+          if (!timestamp.isValid()) continue;
+          const login = review.user.login;
+          const prior = latestReviewStateByReviewer.get(login);
+          if (!prior || timestamp.isAfter(prior.submitted_at)) {
+            latestReviewStateByReviewer.set(login, {
+              state: review.state,
+              submitted_at: timestamp,
             });
-
-            if (authorCommits.length > 0) {
-              // Get the most recent commit by the author (commits are chronologically ordered)
-              const latestAuthorCommit = authorCommits[authorCommits.length - 1];
-              const commitDate = dayjs(latestAuthorCommit.commit.author.date);
-
-              // Update author's last activity if this commit is more recent
-              if (commitDate.isAfter(lastActivityByAuthor)) {
-                lastActivityByAuthor = commitDate;
-              }
-            }
           }
+        }
 
-          // ----- Categorize PR -----
-          // PRs are categorized in priority order. First matching category wins.
+        const activeApprovals = Array.from(latestReviewStateByReviewer.values()).filter(
+          (rev) => rev.state === 'APPROVED',
+        );
+        if (activeApprovals.length >= 2 && !pr.merged_at) {
+          approvedButOpen.push(prInfo);
+        }
 
-          // 1. Waiting Merge: >= 2 approvals but not merged yet
-          const activeApprovals = Array.from(latestReviewStateByReviewer.values()).filter(
-            (rev) => rev.state === 'APPROVED',
-          );
-
-          if (activeApprovals.length >= 2 && !pr.merged_at) {
-            approvedButOpen.push(prInfo);
-          }
-          // 2. Needs Review: author acted last (or no reviewer activity yet)
-          else if (
-            !lastActivityByReviewer ||
-            lastActivityByAuthor.isAfter(lastActivityByReviewer)
-          ) {
-            needsReview.push(prInfo);
-          }
-          // Single approval — needs a second reviewer
-          else if (activeApprovals.length === 1) {
-            needsReview.push(prInfo);
-          }
-          // 3. Needs Author Followup: reviewer acted last, author has not responded
-          else {
-            needsAuthor.push(prInfo);
-          }
-        } // Close the else block for non-bot PRs
-
-        // Stale: open 30+ days (includes bot PRs)
-        if (daysOpen >= 30) stalePRs.push(prInfo);
+        // Age-based attention buckets (non-overlapping)
+        if (daysOpen >= ONE_WEEK_DAYS && daysOpen < TWO_WEEKS_DAYS) {
+          openOneToTwoWeeks.push(prInfo);
+        } else if (daysOpen >= TWO_WEEKS_DAYS && daysOpen < TWO_MONTHS_DAYS) {
+          needsReview.push(prInfo);
+        } else if (daysOpen >= TWO_MONTHS_DAYS) {
+          stalePRs.push(prInfo);
+        }
       }),
-    ); // End of prs.map
+    );
 
     // ----- Build Slack Message -----
     const today = now.format('MMM D, YYYY');
     const openPRsUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open`;
-    const oneMonthAgo = now.subtract(30, 'day').format('YYYY-MM-DD');
-    let message = `:bar_chart: *Konflux-UI PR Report — ${today}*\n\n*Open ${prLabel(prs.length)}:* ${prs.length}\n\n`;
+    const twoMonthsAgo = now.subtract(TWO_MONTHS_DAYS, 'day').format('YYYY-MM-DD');
 
-    if (needsAuthor.length) {
-      message += formatPerPersonSection(':hourglass:', 'Needs Author Followup', needsAuthor);
+    // Open count excludes Konflux bot PRs (removed from the report entirely)
+    const reportableOpenCount = prs.filter((pr) => !isKonfluxBotPR(pr)).length;
+
+    let message = `:bar_chart: *Konflux-UI PR Report — ${today}*\n\n*Open ${prLabel(reportableOpenCount)}:* ${reportableOpenCount} (<${openPRsUrl}|View all>)\n\n`;
+
+    if (openOneToTwoWeeks.length) {
+      message += formatPerPersonSection(':warning:', 'Open > 1 week', openOneToTwoWeeks);
     }
     if (needsReview.length) {
-      message += formatPerPersonSection(':eyes:', 'Needs Review', needsReview);
+      message += formatPerPersonSection(
+        ':rotating_light:',
+        'Needs Review (> 2 weeks)',
+        needsReview,
+      );
     }
-    if (approvedButOpen.length) {
-      message += formatFlatPRListSection(':white_check_mark:', 'Waiting Merge', approvedButOpen);
-    }
-    message += formatBotPRsSection(konfluxBotPRs, fullsendBotPRs);
     if (stalePRs.length) {
       message += formatFilterLinkSection(
         ':alarm_clock:',
-        'Stale (> 1 month old)',
+        'Stale (> 2 months old)',
         stalePRs,
-        `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:%3C${oneMonthAgo}`,
+        `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:%3C${twoMonthsAgo}`,
       );
+    }
+    if (requestedReviews.length) {
+      message += formatPerPersonSection(':handshake:', 'Requested Reviews', requestedReviews);
+    }
+    if (approvedButOpen.length) {
+      message += formatFlatPRListSection(':white_check_mark:', 'Waiting Merge', approvedButOpen);
     }
     if (draftPRs.length) {
       message += formatFilterLinkSection(
@@ -529,31 +364,26 @@ const checkNeedsAuthorFollowupPRs = async () => {
       );
     }
 
-    if (!prs.length) {
+    if (!reportableOpenCount) {
       message += `✨ All PRs are in good shape!\n`;
-    } else {
-      message += `\n<${openPRsUrl}|View all open PRs>\n`;
     }
 
     // ----- Send to Slack or Log -----
     if (TEST_MODE) {
-      // In test mode, print the message to console for validation
       console.log('--- TEST_MODE: Slack message (not sent) ---');
       console.log(message);
       console.log('--- End of test output ---');
     } else {
-      // Production mode: Send formatted report to Slack webhook
       const response = await fetch(PR_REPORT_SLACK_WEBHOOK_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           text: message,
-          unfurl_links: false, // Don't auto-expand PR links
-          unfurl_media: false, // Don't auto-expand media
+          unfurl_links: false,
+          unfurl_media: false,
         }),
       });
 
-      // Fail loudly if Slack rejects the message
       if (!response.ok) {
         const text = await response.text();
         throw new Error(`Slack webhook responded with ${response.status}: ${text}`);
