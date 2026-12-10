@@ -37,6 +37,7 @@
     "test:storybook": "test-storybook"
   },
   "dependencies": {
+    "@octokit/rest": "^22.0.1",
     "@patternfly/chatbot": "^6.6.0",
     "@patternfly/patternfly": "^6.5.2",
     "@patternfly/react-charts": "7.4.9",
@@ -62,7 +63,7 @@
     "@tanstack/react-virtual": "^3.13.18",
     "classnames": "^2.5.1",
     "dagre": "^0.8.5",
-    "dayjs": "^1.11.21",
+    "dayjs": "^1.11.23",
     "file-saver": "^2.0.5",
     "formik": "^2.4.6",
     "git-url-parse": "^15.0.0",

@@ -26,16 +26,20 @@
  *    - Excluded from "Needs Review" and "Needs Author Followup" categories
  *    - Tracked separately to avoid noise in human workflow tracking
  *
- * 5. **Age-based Categories**:
- *    - Created > 2 Weeks: 14-29 days old
- *    - Created > 1 Month: 30-59 days old
- *    - Created > 2 Months: 60+ days old
+ * 5. **Stale**: Open non-draft PRs created more than 1 month ago (30+ days)
  *
  * 6. **Drafts**: Work-in-progress PRs marked as draft
  *
  * BOT FILTERING:
  * - Bot activity (codecov, dependabot, github-actions, etc.) is excluded
  * - Only human activity affects the categorization
+ *
+ * SLACK FORMATTING:
+ * - Needs Author Followup and Needs Review: header count + per-person lines
+ *   (nickname, PR count, linked #NNNN). People with 0 PRs are omitted; people
+ *   are sorted by most PRs first.
+ * - Bot PRs are one line with linked Konflux/Fullsend counts.
+ * - Stale and draft sections use a compact count + owners filter-link line.
  *
  * OUTPUT MODES:
  * - Production: Sends formatted report to Slack webhook
@@ -78,6 +82,122 @@ const octokit = new Octokit({ auth: GITHUB_TOKEN });
  * @returns {string} "PR" if count is 1, "PRs" otherwise
  */
 const prLabel = (count) => (count === 1 ? 'PR' : 'PRs');
+
+/**
+ * Builds a Slack mrkdwn link for a PR number.
+ *
+ * @param {number} number - PR number
+ * @returns {string} Slack link like `<url|#123>`
+ */
+const prSlackLink = (number) =>
+  `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${number}|#${number}>`;
+
+/**
+ * Groups PRs by author, sorts each author's PRs by number, then sorts authors by
+ * PR count descending (nickname ascending as a tiebreaker). Authors with no PRs
+ * never appear because they are derived from the PR list.
+ *
+ * @param {Array<{number: number, author: string}>} prs
+ * @returns {Array<{author: string, prs: Array<{number: number, author: string}>}>}
+ */
+const groupPRsByAuthor = (prs) => {
+  const byAuthor = new Map();
+  for (const pr of prs) {
+    const list = byAuthor.get(pr.author);
+    if (list) list.push(pr);
+    else byAuthor.set(pr.author, [pr]);
+  }
+
+  return [...byAuthor.entries()]
+    .map(([author, authorPRs]) => ({
+      author,
+      prs: [...authorPRs].sort((a, b) => a.number - b.number),
+    }))
+    .sort(
+      (a, b) =>
+        b.prs.length - a.prs.length || a.author.toLowerCase().localeCompare(b.author.toLowerCase()),
+    );
+};
+
+/**
+ * Formats a section as: header with total count, then one line per person with
+ * linked PR numbers. Empty sections are omitted by the caller.
+ *
+ * @param {string} emoji
+ * @param {string} name
+ * @param {Array<{number: number, author: string}>} prs
+ * @returns {string}
+ */
+/** Leading indentation for per-person lines (NBSP — Slack strips regular spaces). */
+const PERSON_LINE_INDENT = '\u00A0\u00A0\u00A0\u00A0';
+
+const formatPerPersonSection = (emoji, name, prs) => {
+  let section = `${emoji} *${name}:* ${prs.length} ${prLabel(prs.length)}\n`;
+  for (const { author, prs: authorPRs } of groupPRsByAuthor(prs)) {
+    const links = authorPRs.map((p) => prSlackLink(p.number)).join(', ');
+    const countSuffix = authorPRs.length > 1 ? ` (${authorPRs.length})` : '';
+    section += `${PERSON_LINE_INDENT}• *${author}*${countSuffix}: ${links}\n`;
+  }
+  return `${section}\n`;
+};
+
+/**
+ * Formats a compact filter section (count linked to a GitHub search + owners).
+ *
+ * @param {string} emoji
+ * @param {string} name
+ * @param {Array<{number: number, author: string}>} prs
+ * @param {string} filterLink
+ * @returns {string}
+ */
+const formatFilterLinkSection = (emoji, name, prs, filterLink) => {
+  const uniqueOwners = [...new Set(prs.map((p) => p.author))].sort((a, b) =>
+    a.toLowerCase().localeCompare(b.toLowerCase()),
+  );
+  return `${emoji} *${name}:* <${filterLink}|${prs.length} ${prLabel(prs.length)} (${uniqueOwners.join(', ')})>\n`;
+};
+
+/**
+ * Formats Konflux and Fullsend bot PRs as one line with linked counts.
+ *
+ * @param {Array<{number: number, author: string}>} konfluxPRs
+ * @param {Array<{number: number, author: string}>} fullsendPRs
+ * @returns {string} Empty string when both lists are empty
+ */
+const formatBotPRsSection = (konfluxPRs, fullsendPRs) => {
+  const parts = [];
+  if (konfluxPRs.length) {
+    parts.push(
+      `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+author:app/red-hat-konflux|Konflux (${konfluxPRs.length})>`,
+    );
+  }
+  if (fullsendPRs.length) {
+    parts.push(
+      `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+author:app/fullsend-ai-coder|Fullsend (${fullsendPRs.length})>`,
+    );
+  }
+  if (!parts.length) return '';
+  return `:robot_face: *Bot PRs:* ${parts.join(', ')}\n`;
+};
+
+/**
+ * Formats a flat list of linked PRs with authors (used by Waiting Merge).
+ *
+ * @param {string} emoji
+ * @param {string} name
+ * @param {Array<{number: number, author: string}>} prs
+ * @returns {string}
+ */
+const formatFlatPRListSection = (emoji, name, prs) => {
+  const sortedPRs = [...prs].sort((a, b) => a.number - b.number);
+  const links = sortedPRs
+    .map(
+      (p) =>
+        `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${p.number}|#${p.number} - ${p.author}>`,
+    )
+    .join(', ');
+  return `${emoji} *${name}:* ${sortedPRs.length} ${prLabel(sortedPRs.length)} (${links})\n`;
+};
 
 // ----- GitHub API Helpers -----
 
@@ -184,9 +304,7 @@ const checkNeedsAuthorFollowupPRs = async () => {
     const needsAuthor = []; // PRs waiting for author followup
     const needsReview = []; // PRs waiting for reviewer action
     const approvedButOpen = []; // PRs with 2+ approvals but not merged
-    const openOver2Weeks = []; // PRs open 14-29 days
-    const openOver1Month = []; // PRs open 30-59 days
-    const openOver2Months = []; // PRs open 60+ days
+    const stalePRs = []; // PRs open 30+ days
     const konfluxBotPRs = []; // PRs raised by red-hat-konflux[bot]
     const fullsendBotPRs = []; // PRs raised by fullsend-ai-coder[bot]
 
@@ -373,111 +491,48 @@ const checkNeedsAuthorFollowupPRs = async () => {
           }
         } // Close the else block for non-bot PRs
 
-        // Age-based categories (non-overlapping ranges, all PRs are counted including bot PRs)
-        if (daysOpen >= 14 && daysOpen < 30) openOver2Weeks.push(prInfo);
-        else if (daysOpen >= 30 && daysOpen < 60) openOver1Month.push(prInfo);
-        else if (daysOpen >= 60) openOver2Months.push(prInfo);
+        // Stale: open 30+ days (includes bot PRs)
+        if (daysOpen >= 30) stalePRs.push(prInfo);
       }),
     ); // End of prs.map
 
     // ----- Build Slack Message -----
     const today = now.format('MMM D, YYYY');
-    let message = `:bar_chart: *Konflux-UI PR Report — ${today}*\n\n*Open ${prLabel(prs.length)}:* ${prs.length}\n`;
-
-    // Calculate date ranges for GitHub filter links (for age-based categories)
-    const twoMonthsAgo = now.subtract(60, 'day').format('YYYY-MM-DD');
+    const openPRsUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open`;
     const oneMonthAgo = now.subtract(30, 'day').format('YYYY-MM-DD');
-    const twoWeeksAgo = now.subtract(14, 'day').format('YYYY-MM-DD');
+    let message = `:bar_chart: *Konflux-UI PR Report — ${today}*\n\n*Open ${prLabel(prs.length)}:* ${prs.length}\n\n`;
 
-    // Define all PR categories with their display properties
-    // Categories with filterLink show count + link; others show individual PR numbers
-    const prCategories = [
-      {
-        emoji: ':hourglass:',
-        name: 'Needs Author Followup',
-        prs: needsAuthor,
-        filterLink: null, // No GitHub filter exists for this custom logic
-      },
-      {
-        emoji: ':eyes:',
-        name: 'Needs Review',
-        prs: needsReview,
-        filterLink: null, // No GitHub filter exists for this custom logic
-      },
-      {
-        emoji: ':white_check_mark:',
-        name: 'Waiting Merge',
-        prs: approvedButOpen,
-        filterLink: null, // No GitHub filter exists for this custom logic
-      },
-      {
-        emoji: ':robot_face:',
-        name: 'Konflux Bot PRs',
-        prs: konfluxBotPRs,
-        filterLink: `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+author:app/red-hat-konflux`,
-      },
-      {
-        emoji: ':fullsend-review:',
-        name: 'Fullsend Bot PRs',
-        prs: fullsendBotPRs,
-        filterLink: `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+author:app/fullsend-ai-coder`,
-      },
-      {
-        emoji: ':hourglass_flowing_sand:',
-        name: 'Created > 2 Weeks',
-        prs: openOver2Weeks,
-        filterLink: `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:${oneMonthAgo}..${twoWeeksAgo}`,
-      },
-      {
-        emoji: ':alarm_clock:',
-        name: 'Created > 1 Month',
-        prs: openOver1Month,
-        filterLink: `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:${twoMonthsAgo}..${oneMonthAgo}`,
-      },
-      {
-        emoji: ':rotating_light:',
-        name: 'Created > 2 Months',
-        prs: openOver2Months,
-        filterLink: `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:%3C${twoMonthsAgo}`,
-      },
-      {
-        emoji: ':pencil2:',
-        name: 'Drafts',
-        prs: draftPRs,
-        filterLink: `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+is:draft`,
-      },
-    ];
+    if (needsAuthor.length) {
+      message += formatPerPersonSection(':hourglass:', 'Needs Author Followup', needsAuthor);
+    }
+    if (needsReview.length) {
+      message += formatPerPersonSection(':eyes:', 'Needs Review', needsReview);
+    }
+    if (approvedButOpen.length) {
+      message += formatFlatPRListSection(':white_check_mark:', 'Waiting Merge', approvedButOpen);
+    }
+    message += formatBotPRsSection(konfluxBotPRs, fullsendBotPRs);
+    if (stalePRs.length) {
+      message += formatFilterLinkSection(
+        ':alarm_clock:',
+        'Stale (> 1 month old)',
+        stalePRs,
+        `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:%3C${oneMonthAgo}`,
+      );
+    }
+    if (draftPRs.length) {
+      message += formatFilterLinkSection(
+        ':pencil2:',
+        'Drafts',
+        draftPRs,
+        `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+is:draft`,
+      );
+    }
 
-    // Format each category in the message
-    prCategories.forEach((cat) => {
-      if (!cat.prs.length) return; // Skip empty categories
-
-      if (cat.filterLink) {
-        // Age-based categories: show count with link to GitHub filter + unique owners
-        // Extract unique owners for this category and sort alphabetically (case-insensitive)
-        const uniqueOwners = [...new Set(cat.prs.map((p) => p.author))].sort((a, b) =>
-          a.toLowerCase().localeCompare(b.toLowerCase()),
-        );
-        const ownersList = uniqueOwners.join(', ');
-        message += `${cat.emoji} *${cat.name}:* <${cat.filterLink}|${cat.prs.length} ${prLabel(cat.prs.length)} (${ownersList})>\n`;
-      } else {
-        // Action-based categories: show individual PR numbers as clickable links
-        // Sort PR numbers from smallest to biggest for consistent, readable output
-        const sortedPRs = cat.prs.sort((a, b) => a.number - b.number);
-        message += `${cat.emoji} *${cat.name}:* ${sortedPRs.length} ${prLabel(sortedPRs.length)} (${sortedPRs
-          .map(
-            (p) =>
-              `<https://github.com/${REPO_OWNER}/${REPO_NAME}/pull/${p.number}|#${p.number} - ${p.author}>`,
-          )
-          .join(', ')})\n`;
-      }
-    });
-
-    // Footer message
     if (!prs.length) {
       message += `✨ All PRs are in good shape!\n`;
     } else {
-      message += `\n⚡ Please accelerate reviews or merge PRs to keep the repo clean!\n`;
+      message += `\n<${openPRsUrl}|View all open PRs>\n`;
     }
 
     // ----- Send to Slack or Log -----
