@@ -322,7 +322,7 @@ spec:
                 secretName: quay-repo
           steps:
             - name: skopeo-copy
-              image: registry.access.redhat.com/ubi9/skopeo@sha256:26dfd62d1b8284496dbd99158b0858738758704eef6823a6902e8c81c34daf06
+              image: registry.access.redhat.com/ubi9/skopeo@sha256:389c2e00debf96822e134db1c9fcb803de84318b475f8672a86c99bba441b0f5
               env:
                 - name: SOURCE_IMAGE_URL
                   value: $(params.SOURCE_IMAGE_URL)
