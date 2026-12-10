@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:0067c15398ece743e462637c8581b1b31027a7a2d3112e610ad700bde3b03f1b AS builder
+FROM registry.access.redhat.com/ubi9/nodejs-24@sha256:2e6b49344a03a78985a656df895f6a56433f09bdd7f6c5a727eda61800a33a89 AS builder
 
 # Run as root in builder stage (final image uses non-root USER 1001)
 USER 0
