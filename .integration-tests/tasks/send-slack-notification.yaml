@@ -35,7 +35,7 @@ spec:
       description: 'Console base URL (e.g., https://console.redhat.com/preview/application-pipeline)'
   steps:
     - name: send-notification
-      image: registry.access.redhat.com/ubi9/ubi@sha256:7a069592145703a5e202a6e23a0ac3cf89737f89f2b26343b88ca3358a53f5de
+      image: registry.access.redhat.com/ubi9/ubi@sha256:1f025f0f0fd8cd3c0e998586b100e8d56f4c89bce83a3a82d1e67d668a4e616c
       env:
         - name: PIPELINE_STATUS
           value: $(params.pipeline-aggregate-status)
