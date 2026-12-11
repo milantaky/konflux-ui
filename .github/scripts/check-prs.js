@@ -32,10 +32,11 @@
  *   approval / activity calculations
  *
  * SLACK FORMATTING:
- * - Age attention sections and Requested Reviews: header count + per-person lines
- *   (nickname, optional (N) when N>1, linked #NNNN). People with 0 PRs are omitted;
- *   people are sorted by most PRs first.
- * - Stale and draft sections use a compact count + owners filter-link line.
+ * - Open > 1 week, Needs Review, and Stale: label + count with a GitHub filter link
+ *   (no per-person list).
+ * - Requested Reviews: header count + per-person lines (nickname, optional (N) when
+ *   N>1, linked #NNNN). People with 0 PRs are omitted; sorted by most PRs first.
+ * - Drafts use a compact count + owners filter-link line.
  *
  * OUTPUT MODES:
  * - Production: Sends formatted report to Slack webhook
@@ -131,11 +132,22 @@ const PERSON_LINE_INDENT = '\u00A0\u00A0\u00A0\u00A0';
  * @param {string} emoji
  * @param {string} name
  * @param {Array<{number: number, author: string}>} prs
+ * @param {string | null} [headerLink] - Optional Slack link appended to the header
+ * @param {string} [headerLinkLabel='see all'] - Link label when headerLink is set
  * @returns {string}
  */
-const formatPerPersonSection = (emoji, name, prs) => {
-  const uniqueCount = new Set(prs.map((p) => p.number)).size;
-  let section = `${emoji} *${name}:* ${uniqueCount} ${prLabel(uniqueCount)}\n`;
+const formatPerPersonSection = (
+  emoji,
+  name,
+  prs,
+  headerLink = null,
+  headerLinkLabel = 'see all',
+) => {
+  let header = `${emoji} *${name}:*`;
+  if (headerLink) {
+    header += ` (<${headerLink}|${headerLinkLabel}>)`;
+  }
+  let section = `${header}\n`;
   for (const { author, prs: personPRs } of groupPRsByPerson(prs)) {
     const links = personPRs.map((p) => prSlackLink(p.number)).join(', ');
     const countSuffix = personPRs.length > 1 ? ` (${personPRs.length})` : '';
@@ -324,7 +336,12 @@ const checkNeedsAuthorFollowupPRs = async () => {
     // ----- Build Slack Message -----
     const today = now.format('MMM D, YYYY');
     const openPRsUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open`;
+    // Calendar bounds aligned with daysOpen buckets (GitHub created:A..B is inclusive)
+    const oneWeekAgo = now.subtract(ONE_WEEK_DAYS, 'day').format('YYYY-MM-DD');
+    const twoWeeksAgo = now.subtract(TWO_WEEKS_DAYS, 'day').format('YYYY-MM-DD');
+    const needsReviewCreatedStart = now.subtract(TWO_MONTHS_DAYS - 1, 'day').format('YYYY-MM-DD');
     const twoMonthsAgo = now.subtract(TWO_MONTHS_DAYS, 'day').format('YYYY-MM-DD');
+    const openOneWeekCreatedStart = now.subtract(TWO_WEEKS_DAYS - 1, 'day').format('YYYY-MM-DD');
 
     // Open count excludes Konflux bot PRs (removed from the report entirely)
     const reportableOpenCount = prs.filter((pr) => !isKonfluxBotPR(pr)).length;
@@ -332,22 +349,16 @@ const checkNeedsAuthorFollowupPRs = async () => {
     let message = `:bar_chart: *Konflux-UI PR Report — ${today}*\n\n*Open ${prLabel(reportableOpenCount)}:* ${reportableOpenCount} (<${openPRsUrl}|View all>)\n\n`;
 
     if (openOneToTwoWeeks.length) {
-      message += formatPerPersonSection(':warning:', 'Open > 1 week', openOneToTwoWeeks);
+      const openOneWeekUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:${openOneWeekCreatedStart}..${oneWeekAgo}`;
+      message += `:warning: *Open > 1 week:* ${openOneToTwoWeeks.length} ${prLabel(openOneToTwoWeeks.length)} (<${openOneWeekUrl}|see all>)\n`;
     }
     if (needsReview.length) {
-      message += formatPerPersonSection(
-        ':rotating_light:',
-        'Needs Review (> 2 weeks)',
-        needsReview,
-      );
+      const needsReviewFilterUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+-review:approved+created:${needsReviewCreatedStart}..${twoWeeksAgo}`;
+      message += `:rotating_light: *Needs Review (> 2 weeks):* ${needsReview.length} ${prLabel(needsReview.length)} (<${needsReviewFilterUrl}| see all>)\n`;
     }
     if (stalePRs.length) {
-      message += formatFilterLinkSection(
-        ':alarm_clock:',
-        'Stale (> 2 months old)',
-        stalePRs,
-        `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:%3C${twoMonthsAgo}`,
-      );
+      const staleUrl = `https://github.com/${REPO_OWNER}/${REPO_NAME}/pulls?q=is:open+draft:false+created:%3C${twoMonthsAgo}`;
+      message += `:alarm_clock: *Stale PRs (> 2 months old):* ${stalePRs.length} ${prLabel(stalePRs.length)} (<${staleUrl}| see all>)\n`;
     }
     if (requestedReviews.length) {
       message += formatPerPersonSection(':handshake:', 'Requested Reviews', requestedReviews);
