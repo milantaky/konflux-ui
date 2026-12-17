@@ -5428,11 +5428,11 @@ __metadata:
   linkType: hard
 
 "@testing-library/user-event@npm:^14.5.2, @testing-library/user-event@npm:^14.6.3":
-  version: 14.6.8
-  resolution: "@testing-library/user-event@npm:14.6.8"
+  version: 14.6.15
+  resolution: "@testing-library/user-event@npm:14.6.15"
   peerDependencies:
     "@testing-library/dom": ">=7.21.4"
-  checksum: 10/674190e5d592d5f1478af26c08c13ee197dbbc03885da3b99312c9cd810e4dc9c0ffbd4df91c51f39d467c1866a0c28f451df56d3fd535a5260d7660c24d9f42
+  checksum: 10/3b6e40885d6321d544ea956e88fefe00de65681b45506299e79eafa0088ca81ad8d1cd9bc5d07bde40241d45d25410f3fbb4594ca019ab921d117c28dd526d52
   languageName: node
   linkType: hard
 
