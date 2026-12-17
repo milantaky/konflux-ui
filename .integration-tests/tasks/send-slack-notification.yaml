@@ -35,7 +35,7 @@ spec:
       description: 'Konflux UI base URL for pipeline run links'
   steps:
     - name: send-notification
-      image: registry.access.redhat.com/ubi9/ubi@sha256:0101e9eef89921460f0a0d35d32eac85f4197b184b7bf110ef49692d48ca5b90
+      image: registry.access.redhat.com/ubi9/ubi@sha256:b53934792af0b2255143655bf703ee3b343d30e85b851d34a92fc0c0154fb44a
       env:
         - name: PIPELINE_STATUS
           value: $(params.pipeline-aggregate-status)
