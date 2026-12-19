@@ -349,7 +349,7 @@ spec:
                 secretName: build-credentials-secret
           steps:
             - name: skopeo-copy
-              image: registry.access.redhat.com/ubi9/skopeo@sha256:6ebbdfce633f9915a6a99d8ee035d9fd258121aa1acf944229e90696eb353549
+              image: registry.access.redhat.com/ubi9/skopeo@sha256:77fe275487db6940bde9f0809dd18417c207865a7c46c55af2e36695c85c7f71
               env:
                 - name: SOURCE_IMAGE_URL
                   value: $(params.SOURCE_IMAGE_URL)
