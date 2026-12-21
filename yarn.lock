@@ -6191,21 +6191,21 @@ __metadata:
   linkType: hard
 
 "@types/react@npm:*":
-  version: 19.2.17
-  resolution: "@types/react@npm:19.2.17"
+  version: 19.3.4
+  resolution: "@types/react@npm:19.3.4"
   dependencies:
     csstype: "npm:^3.2.2"
-  checksum: 10/8debb092bd0bb9c99176a31824c7587c27c775a6526b60060e7b9e8dc2af53aee2ffadc7a1e3845953792437db5699d34a9054e198c9d4e54a74728ff47c6725
+  checksum: 10/ca995f733ed8919b0f40f57342ebe324c3aeaf44b0fbe61b988ac8a2c0da61781bc9b69c73fdd16de814bba64734112656bc089738ce5066ccf2ddcdeee22c0e
   languageName: node
   linkType: hard
 
 "@types/react@npm:^18.3.3":
-  version: 18.3.31
-  resolution: "@types/react@npm:18.3.31"
+  version: 18.3.33
+  resolution: "@types/react@npm:18.3.33"
   dependencies:
     "@types/prop-types": "npm:*"
     csstype: "npm:^3.2.2"
-  checksum: 10/0a5d73b1ba3ce73273b28cc50da78d520b1a8d4253075820dc5cf6c9e286ff6cb339b56bd613d05885fec214fbecd8137bddcbdb475612fdcc46e061d88f00fc
+  checksum: 10/de0171e89385d0ce9cae5fed2e8b6b923745ee2a0c776c00b41731f9410a0436d6ffcda3a32f5127488432c99ec5d7c418240e5c834f1e9c072156bc943df701
   languageName: node
   linkType: hard
 
