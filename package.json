@@ -139,7 +139,7 @@
     "playwright-core": "1.62.1",
     "prettier": "3.9.8",
     "react-refresh": "^0.18.0",
-    "sass": "^1.77.8",
+    "sass": "^2.0.0",
     "sass-loader": "^14.2.1",
     "size-limit": "^13.0.3",
     "source-map-explorer": "^2.5.3",
