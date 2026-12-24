@@ -14060,7 +14060,7 @@ __metadata:
     react-refresh: "npm:^0.18.0"
     react-router-dom: "npm:6.25.1"
     sanitize-html: "npm:^2.13.0"
-    sass: "npm:^1.77.8"
+    sass: "npm:^2.0.0"
     sass-loader: "npm:^14.2.1"
     showdown: "npm:^2.1.0"
     source-map-explorer: "npm:^2.5.3"
@@ -17564,9 +17564,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"sass@npm:^1.77.8":
-  version: 1.103.1
-  resolution: "sass@npm:1.103.1"
+"sass@npm:^2.0.0":
+  version: 2.0.0
+  resolution: "sass@npm:2.0.0"
   dependencies:
     "@parcel/watcher": "npm:^2.4.1"
     chokidar: "npm:^5.0.0"
@@ -17577,7 +17577,7 @@ __metadata:
       optional: true
   bin:
     sass: sass.js
-  checksum: 10/b66acf027bbd0e6bfd9eb2a171779ae7c59115d10b2b55d52f547a7835bf63c108879ba699b47bcf5328042067a9e1b7f38141da3b8cd6af8d6805a9b5666609
+  checksum: 10/22be0b0d39537d79bc730174cf133b63d8e1f68d12dccb2362ea8ac953b45bbd2376676c17e7b61248612deb560029c256712036219fd40c7a0a027b7c4845d3
   languageName: node
   linkType: hard
 
