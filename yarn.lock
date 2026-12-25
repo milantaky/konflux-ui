@@ -14533,7 +14533,7 @@ __metadata:
     monaco-editor-webpack-plugin: "npm:^7.1.0"
     monaco-yaml: "npm:^5.3.1"
     nuqs: "npm:^2.8.9"
-    openapi-types: "npm:^12.1.3"
+    openapi-types: "npm:^13.0.0"
     p-limit: "npm:^6.2.0"
     playwright-core: "npm:1.62.1"
     prettier: "npm:3.9.9"
@@ -16490,10 +16490,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"openapi-types@npm:^12.1.3":
-  version: 12.1.3
-  resolution: "openapi-types@npm:12.1.3"
-  checksum: 10/9d1d7ed848622b63d0a4c3f881689161b99427133054e46b8e3241e137f1c78bb0031c5d80b420ee79ac2e91d2e727ffd6fc13c553d1b0488ddc8ad389dcbef8
+"openapi-types@npm:^13.0.0":
+  version: 13.0.0
+  resolution: "openapi-types@npm:13.0.0"
+  checksum: 10/97d1d3502aa517d6154ecf8bcece46c0d9e8cc798d2f2a1549355815553aabd964d618e071ac2697c755fff41fd449f4454ff29eedee7e29fa6d02d49f9e9c80
   languageName: node
   linkType: hard
 
