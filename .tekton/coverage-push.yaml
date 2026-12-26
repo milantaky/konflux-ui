@@ -7,8 +7,7 @@ metadata:
     build.appstudio.redhat.com/target_branch: '{{target_branch}}'
     pipelinesascode.tekton.dev/cancel-in-progress: 'false'
     pipelinesascode.tekton.dev/max-keep-runs: '3'
-    pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch
-      == "fix/e2e-cov"
+    pipelinesascode.tekton.dev/on-cel-expression: event == "push" && target_branch == "fix/e2e-cov"
   labels:
     appstudio.openshift.io/application: operator
     appstudio.openshift.io/component: coverage
@@ -216,7 +215,7 @@ spec:
             - name: name
               value: prefetch-dependencies-oci-ta
             - name: bundle
-              value: quay.io/konflux-ci/tekton-catalog/task-prefetch-dependencies-oci-ta:0.10.3@sha256:0c386f2c26b46b978280c5c54caac26bcd524975f8f7cc06bb080ba00eae3ad4
+              value: quay.io/konflux-ci/tekton-catalog/task-prefetch-dependencies-oci-ta:0.13.0@sha256:312b93a0b90297c4f7902af3cdd09063dda7a01aebbc4776284b677878349633
             - name: kind
               value: task
           resolver: bundles
@@ -290,7 +289,7 @@ spec:
             - name: name
               value: apply-tags
             - name: bundle
-              value: quay.io/konflux-ci/tekton-catalog/task-apply-tags:0.3.1@sha256:c177fc2b2482b1299e713c51bf258eba4972c016ef260d9f45335c2550dc7b2b
+              value: quay.io/konflux-ci/tekton-catalog/task-apply-tags:0.4.0@sha256:840127b0855419bca51f1c2f85ecd271de86013e8dcf15e8c3d3b336e5ac10af
             - name: kind
               value: task
           resolver: bundles
@@ -333,7 +332,7 @@ spec:
             value:
               - $(params.build-args-file)
           - name: PREFETCH_ARTIFACT
-            value: $(tasks.prefetch-dependencies.results.CACHI2_ARTIFACT)
+            value: $(tasks.prefetch-dependencies.results.PREFETCH_ARTIFACT)
         runAfter:
           - prefetch-dependencies
         taskRef:
@@ -358,7 +357,7 @@ spec:
             - name: name
               value: apply-tags
             - name: bundle
-              value: quay.io/konflux-ci/tekton-catalog/task-apply-tags:0.3.1@sha256:c177fc2b2482b1299e713c51bf258eba4972c016ef260d9f45335c2550dc7b2b
+              value: quay.io/konflux-ci/tekton-catalog/task-apply-tags:0.4.0@sha256:840127b0855419bca51f1c2f85ecd271de86013e8dcf15e8c3d3b336e5ac10af
             - name: kind
               value: task
           resolver: bundles
@@ -402,7 +401,7 @@ spec:
             value:
               - $(params.build-args-file)
           - name: PREFETCH_ARTIFACT
-            value: $(tasks.prefetch-dependencies.results.CACHI2_ARTIFACT)
+            value: $(tasks.prefetch-dependencies.results.PREFETCH_ARTIFACT)
         runAfter:
           - prefetch-dependencies
         taskRef:
@@ -445,7 +444,7 @@ spec:
           - name: SOURCE_ARTIFACT
             value: $(tasks.prefetch-dependencies.results.SOURCE_ARTIFACT)
           - name: PREFETCH_ARTIFACT
-            value: $(tasks.prefetch-dependencies.results.CACHI2_ARTIFACT)
+            value: $(tasks.prefetch-dependencies.results.PREFETCH_ARTIFACT)
         runAfter:
           - build-image-index
         taskRef:
@@ -497,7 +496,7 @@ spec:
             - name: name
               value: apply-tags
             - name: bundle
-              value: quay.io/konflux-ci/tekton-catalog/task-apply-tags:0.3.1@sha256:c177fc2b2482b1299e713c51bf258eba4972c016ef260d9f45335c2550dc7b2b
+              value: quay.io/konflux-ci/tekton-catalog/task-apply-tags:0.4.0@sha256:840127b0855419bca51f1c2f85ecd271de86013e8dcf15e8c3d3b336e5ac10af
             - name: kind
               value: task
           resolver: bundles
