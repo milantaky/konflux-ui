@@ -14448,9 +14448,9 @@ __metadata:
   linkType: hard
 
 "js-base64@npm:^3.7.7":
-  version: 3.9.7
-  resolution: "js-base64@npm:3.9.7"
-  checksum: 10/7a3b3a00a2ed58f38cd24ab50a5f6653d9429d5d770700d8d136dea0ca2355c335547837e2e8f016a37303c26252855dd55f936c014ed3cd915fbddd713ee33f
+  version: 3.9.11
+  resolution: "js-base64@npm:3.9.11"
+  checksum: 10/6e50916dd1007f86f0723f27dcb70b9edd18b5142e8a6786969ec2e312a03c9fcff8f48a2299b9877b84e50eb655e36bd254a9699bed0a27705886727a906a9a
   languageName: node
   linkType: hard
 
